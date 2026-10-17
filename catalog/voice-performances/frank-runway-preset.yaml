@@ -1,0 +1,30 @@
+# VoicePerformance record — Avatar Catalog (standards/avatar-catalog-v1.md)
+# Record version: v1. Parked voice asset — NOT assigned to a character.
+# Seeded from the Crossroads of Identity S1E1 casting session, 2026-10-16.
+
+asset_id: voice/frank-runway-preset
+voice_version: runway:frank   # Runway "Frank" preset
+language: en-US
+authored_accent_delivery: null
+
+samples:
+  - file: assets/crossroads-e01/N01-frank-runway.mp3
+    provider: runway (frank preset)
+    recorded: 2026-10-16
+    rights: Rendered 2026-10-16 through Steve's own Runway API connection.
+      Casting sample (Cue 1), rendered for the Marcus comparison.
+
+pronunciation: {}
+
+rig_expression_locomotion_references: null
+motion_constraints: null
+
+version: v1
+
+approval:
+  by: Steve
+  date: 2026-10-16
+  status: PARKED
+  note: >-
+    Rejected for Marcus 2026-10-16 ("too choppy and too animated"). Held for
+    smoothing and reuse on another character later, per Steve.
