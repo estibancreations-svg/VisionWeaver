@@ -23,10 +23,10 @@
       (`visionweaver-lineage-comparison-2026-11-01.md`).
 
 ## Next
-- [ ] **Auth bug (user-reported 2026-11-02, UNRESOLVED):** owner could not
-      sign up or sign in on the live build. Diagnose before any replica ships:
-      check server action logs, session creation, and the sign-in screen's
-      stated separation ("local accounts live in this app's own database").
+- [x] **Auth bug (user-reported 2026-11-02, RESOLVED same day):** root cause was
+      zero accounts in the app's own database; sign-in copy never stated
+      accounts are local. Fixed and verified end-to-end. Replica rule: create
+      the account on the Create account tab first; verify auth before delivery.
 - [ ] **Supabase wiring:** owner credential step (project URL + key entered in
       the app's Connections/Settings — INFERRED mechanism), then read-verify
       against the data home before any write. No writes without owner's word.

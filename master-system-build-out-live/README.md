@@ -74,7 +74,12 @@ hub / Drive Master Folder map + workspace JSON export) · Plans & Tiers
    builder verbatim as the build request.
 3. Verify against `TUTORIALS/walkthrough.md` end-to-end before handing over.
 
-## Known issue (user-reported 2026-11-02, UNRESOLVED)
-The owner reported that sign-up and sign-in both failed when he tried the live
-build. Root cause not yet diagnosed. Do not replicate the bug — verify auth
-end-to-end on every replica before delivery. See `ROADMAP.md`.
+## Known issue (user-reported 2026-11-02, RESOLVED same day)
+The owner reported that sign-up and sign-in both failed on the live build.
+Root cause: the app's own database held zero accounts, so sign-in necessarily
+failed with "Email or password did not match" — and the sign-in copy never said
+accounts are local to the app. Fixed and verified end-to-end (signup → signin →
+browser sign-in → signed-in shell → sign-out → UI create-account). Operator
+note: create the account on the Create account tab FIRST; Supabase/Google
+passwords do not work here. Verify auth end-to-end on every replica before
+delivery. See `ROADMAP.md`.
