@@ -188,6 +188,19 @@ function check(name, ok, detail) { results.push({ name, ok: !!ok, detail: detail
   await page.click('button[data-page="distrib"]');
   check('distribution offers no Published status', (await page.locator('#view select[data-gstat] option', { hasText: 'Published' }).count()) === 0);
 
+  // 20. Learn: eight lessons, progress counts, Open button moves to the right page, progress survives reload
+  await page.click('button[data-page="learn"]');
+  check('learn page shows 8 lessons', (await page.locator('#view h2', { hasText: 'Lesson ' }).count()) === 8);
+  check('learn starts at 0 of 8', (await page.textContent('#view')).includes('0 of 8'));
+  await page.locator('button[data-act="lessonDone"]').first().click();
+  check('completing a lesson shows 1 of 8', (await page.textContent('#view')).includes('1 of 8'));
+  await page.reload();
+  await page.waitForSelector('#appRoot:not(.hidden)');
+  await page.click('button[data-page="learn"]');
+  check('lesson progress survives reload', (await page.textContent('#view')).includes('1 of 8'));
+  await page.locator('button[data-act="goto"][data-page="quality"]').first().click();
+  check('Open button moves to the named page', (await page.textContent('#pageTitle')).includes('Quality'));
+
   await browser.close();
   check('zero console or page errors', errors.length === 0, errors.join(' | '));
 

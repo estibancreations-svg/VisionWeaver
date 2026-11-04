@@ -194,7 +194,18 @@ var CONNECTIONS = [
   ["Dropbox — Save Map hub","Not connected. Needs your sign-in.","warn"],
   ["Runway / OpenAI / Zapier / others","Recorded as not connected or reference only in the 2.0 source. Not re-verified here.","info"]
 ];
+var LESSONS = [
+  {id:"l1",title:"Create your account and sign in",goal:"Get into the app and understand where your account lives.",steps:["On the sign-in screen, stay on Create account.","Enter an email and a password of at least 8 characters, then press Create account.","Sign out from the top bar, then sign in again with the same email and password."],check:"You land back in the app and the top bar shows a Signed in clock.",page:"home"},
+  {id:"l2",title:"Read the clock and the health panel",goal:"Know what is live and what is not.",steps:["Look at the top bar. The Signed in clock counts from your sign-in time.","Scroll to the bottom of any page. The Health panel shows what was really checked.","Note that Supabase and Vercel say not wired or not checked. That is correct for this build."],check:"You can say which health item is live and which is not wired.",page:"connections"},
+  {id:"l3",title:"Demo and Blank modes",goal:"Know the difference between the sample set and an empty workspace.",steps:["Read the badge at the top. It says DEMO.","Open Projects. Each record carries a Real or Sample label.","Press Switch to Blank. Open Projects again. It is empty. Press Switch to Demo to return."],check:"Blank shows no records from the sample set.",page:"programs"},
+  {id:"l4",title:"Add records and change status",goal:"Use the working pages the way they are meant to be used.",steps:["Open Finance & Accounting. Enter a name and an amount, then press Add.","Watch the Total recorded line change.","Open Initiatives. Change one status using its dropdown. Reload the page and confirm it stayed."],check:"Your entry is in the list and the status change survives a reload.",page:"finance"},
+  {id:"l5",title:"THELMA proposes, the Guild approves",goal:"Learn the propose-only rule. THELMA never publishes on its own.",steps:["Open AI Co-Pilot (THELMA). Enter a title and a body, then file the proposal.","Open Directors Guild. Your proposal shows PENDING.","Press Approve. It changes to APPROVED and stays that way after reload."],check:"The proposal moved from PENDING to APPROVED. Nothing was published.",page:"copilot"},
+  {id:"l6",title:"Gate 2: the APPROVED word",goal:"Learn why nothing publishes without the word APPROVED.",steps:["Open Quality & Audit. Type approved in lowercase and press Attempt publish. It is blocked.","Type APPROVED in capitals and press Attempt publish. It passes.","Read the Gate record. Both attempts are listed."],check:"The gate log shows one Blocked and one Passed entry.",page:"quality"},
+  {id:"l7",title:"Hold Queue and Visual Views",goal:"Move work through stages and change how a page is laid out.",steps:["Open Hold Queue. Press Advance on a card until it reaches Publish.","Open Worlds & Locations. Press V3 and see a table. Press V1 and see cards.","Each Visual View changes the layout, not just a label."],check:"The card reached Publish and the Worlds layout changed on each pick.",page:"hold"},
+  {id:"l8",title:"Save and export your work",goal:"Keep a copy of your workspace outside the app.",steps:["Open Save Map & Storage. Press Export workspace JSON.","Press Copy in the box that opens. Downloads can be blocked in some viewers, so copying the text is the reliable way.","Paste it into a note somewhere safe."],check:"You have a copy of the JSON text saved outside the app.",page:"savemap"}
+];
 var PAGES = [
+  ["LEARN",[["learn","Learn: start here","built"]]],
   ["CORE",[["home","Home","built"],["vision","Vision Builder","todo"],["strategic","Strategic Planner","todo"],["initiatives","Initiatives","todo"],["programs","Programs & Projects","built"],["copilot","AI Co-Pilot (THELMA)","built"],["cmi","CMI","todo"],["guild","Directors Guild","built"],["teams","Teams","todo"],["csuite","C-Suite","todo"]]],
   ["CREATE / PRODUCTION",[["create","Create & Produce","todo"],["books","Book Creation","built"],["avatars","Avatar Engineering","built"],["worlds","Worlds & Locations","built"],["design","Design Studio","todo"],["designcomm","Design & Commercial","todo"],["scene","Scene & Production","todo"],["media","Media Library","todo"],["post","Post Production","todo"],["distrib","Distribution & Growth","todo"]]],
   ["GOVERN",[["quality","Quality & Audit (Gate 2)","built"],["finance","Finance & Accounting","todo"],["security","IT & Security","todo"],["resources","Resources","todo"],["assets","Assets & Knowledge","todo"],["reports","Reports & Insights (KPI)","built"],["settings","Settings","built"]]],
@@ -325,6 +336,17 @@ var RENDER = {
     '<div class="card"><h2>Directives D1–D16</h2><p class="mut">The directive text is not in the source kit. It waits on the final directives PDF (ROADMAP: D-label check, pending since Oct 30). Nothing is invented here.</p></div>'+
     '<div class="card"><h2>Account</h2><p class="small mut">Accounts live in this app\'s own browser storage, separate from Supabase and Vercel.</p><button data-act="signout">Sign out</button></div>';
   },
+  learn: function(d){
+    var u = userState(), done = u.learn || {};
+    var n = LESSONS.filter(function(l){ return done[l.id]; }).length;
+    function lbl(id){ var p = PAGE_FLAT.find(function(x){ return x.id===id; }); return p ? p.label : id; }
+    return '<h1>Learn: start here</h1><p class="mut">Eight short lessons, in order. Each one says what to do, where to do it, and how to check it worked. Progress is saved in this browser.</p>'+
+      '<div class="card"><strong>Progress</strong> <span class="ticker">'+n+' of '+LESSONS.length+'</span> complete'+
+      '<div style="height:8px;background:var(--line);border-radius:4px;margin-top:6px" role="progressbar" aria-valuemin="0" aria-valuemax="'+LESSONS.length+'" aria-valuenow="'+n+'"><div style="height:8px;width:'+Math.round(n/LESSONS.length*100)+'%;background:var(--acc);border-radius:4px"></div></div></div>'+
+      LESSONS.map(function(l,i){
+        return '<div class="card"><h2>Lesson '+(i+1)+': '+esc(l.title)+' '+(done[l.id]?'<span class="tag ok">Done</span>':'')+'</h2><p>'+esc(l.goal)+'</p><ol>'+l.steps.map(function(s){return '<li>'+esc(s)+'</li>';}).join('')+'</ol><p class="small mut"><strong>Check:</strong> '+esc(l.check)+'</p><div class="row"><button data-act="goto" data-page="'+l.page+'">Open '+esc(lbl(l.page))+'</button>'+(done[l.id]?'':'<button class="pri" data-act="lessonDone" data-id="'+l.id+'">I did this</button>')+'</div></div>';
+      }).join('');
+  },
   connections: function(d){
     return '<h1>Connections</h1><p class="mut">Honest status only. Nothing here reads "Connected" without a live check. This window did not run one.</p><div class="list">'+CONNECTIONS.map(function(c){return '<div class="item"><div><strong>'+esc(c[0])+'</strong><div class="small mut">'+esc(c[1])+'</div></div><span class="tag '+c[2]+'">'+(c[2]==="warn"?"Not wired / not checked":"Recorded")+'</span></div>';}).join("")+'</div>';
   }
@@ -345,6 +367,8 @@ function act(name, el){
   if(name==="gate"){ var w=document.getElementById("gateWord").value; var ok = w==="APPROVED"; u.gateLog.unshift({action:"Publish attempt"+(ok?" with APPROVED":" without APPROVED"), passed:ok, at:new Date().toISOString()}); logAct(ok?"Gate 2 passed: publish recorded. Nothing left the app.":"Gate 2 blocked a publish without APPROVED"); persist(); toast(ok?"Gate 2 passed. Recorded. Nothing was sent anywhere.":"Blocked. The word APPROVED is required and the attempt is recorded."); render(); return; }
   if(name==="regLoop"){ var r=document.getElementById("loopRef").value.trim(); if(!r){toast("Enter a manifest reference."); return;} u.loops.push({ref:r}); logAct("Registered loop manifest: "+r); persist(); render(); return; }
   if(name==="tier"){ u.tier=el.dataset.t; logAct("Saved working tier: "+u.tier); persist(); render(); return; }
+  if(name==="goto"){ CURRENT = el.dataset.page; render(); return; }
+  if(name==="lessonDone"){ u.learn = u.learn || {}; u.learn[el.dataset.id] = true; var lsn = LESSONS.find(function(l){return l.id===el.dataset.id;}); logAct("Completed lesson: "+(lsn?lsn.title:el.dataset.id)); persist(); render(); return; }
   if(name==="gAdd"){
     var pid = el.dataset.page, nm = document.getElementById("gName-"+pid).value.trim();
     if(!nm){ toast("Enter a name first."); return; }
