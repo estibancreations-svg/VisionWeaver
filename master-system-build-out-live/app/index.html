@@ -1,0 +1,552 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>VisionWeaver Master System</title>
+<style>
+/* Layout concept: left rail of the 33 pages, a top bar with mode and status, a single working column. */
+:root{
+  --bg:#f3f5fb; --panel:#ffffff; --ink:#141a2e; --mut:#5a6480; --line:#dde3f0;
+  --acc:#5b32c7; --acc-ink:#ffffff; --ok:#17724a; --warn:#8a5a00; --bad:#b3261e; --rail:#0f1530; --rail-ink:#e6e9f5;
+  --sample:#7a4fd0; --real:#17724a;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0a0f22; --panel:#131a35; --ink:#e6e9f5; --mut:#9aa4c6; --line:#27315c;
+    --acc:#a890ff; --acc-ink:#0a0f22; --ok:#5fd6a0; --warn:#f2c46a; --bad:#ff8a80; --rail:#070b1b; --rail-ink:#e6e9f5;
+    --sample:#c3b0ff; --real:#5fd6a0; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0a0f22; --panel:#131a35; --ink:#e6e9f5; --mut:#9aa4c6; --line:#27315c;
+  --acc:#a890ff; --acc-ink:#0a0f22; --ok:#5fd6a0; --warn:#f2c46a; --bad:#ff8a80; --rail:#070b1b; --rail-ink:#e6e9f5;
+  --sample:#c3b0ff; --real:#5fd6a0; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-left:max(0px,env(safe-area-inset-left,0px));padding-right:max(0px,env(safe-area-inset-right,0px));overflow-x:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 12px}
+button.pri{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+input,select,textarea{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:7px 10px;width:100%;min-width:0}
+h1{font-size:20px;margin:0 0 4px} h2{font-size:15px;margin:0 0 8px} h3{font-size:14px;margin:0 0 4px}
+.mut{color:var(--mut)} .small{font-size:12px}
+.app{display:grid;grid-template-columns:230px minmax(0,1fr);min-height:100%}
+.rail{background:var(--rail);color:var(--rail-ink);padding:16px 12px;min-width:0;overflow-y:auto;max-height:100vh;position:sticky;top:0}
+.rail .brand{font-weight:700;letter-spacing:.08em;font-size:13px}
+.rail .sub{font-size:11px;color:#9aa4c6;margin-bottom:12px}
+.rail .grp{font-size:10px;letter-spacing:.12em;color:#9aa4c6;margin:12px 0 4px;text-transform:uppercase}
+.rail button.nav{display:block;width:100%;text-align:left;background:none;border:0;border-radius:6px;padding:5px 8px;color:var(--rail-ink);font-size:13px}
+.rail button.nav[aria-current="page"]{background:#2a1f5c;color:#fff}
+.rail button.nav.todo{opacity:.55}
+.main{min-width:0;display:flex;flex-direction:column}
+.top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 20px;border-bottom:1px solid var(--line);background:var(--panel)}
+.badge{font-size:11px;font-weight:700;letter-spacing:.06em;padding:3px 8px;border-radius:999px;border:1px solid currentColor}
+.badge.demo{color:var(--acc)} .badge.blank{color:var(--mut)} .badge.real{color:var(--real)} .badge.sample{color:var(--sample)}
+.view{padding:20px;display:grid;gap:14px;min-width:0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;min-width:0}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));min-width:0}
+.list{display:grid;gap:8px}
+.item{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-width:0}
+.item > div{min-width:0;overflow-wrap:anywhere}
+.tag{font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;border:1px solid currentColor;white-space:nowrap}
+.tag.ok{color:var(--ok)} .tag.warn{color:var(--warn)} .tag.bad{color:var(--bad)} .tag.real{color:var(--real)} .tag.sample{color:var(--sample)} .tag.info{color:var(--mut)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
+.scroll{overflow-x:auto;min-width:0}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tabs button[aria-pressed="true"]{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;background:var(--rail);color:#fff;padding:8px 14px;border-radius:8px;display:none;max-width:90vw;z-index:20}
+.toast.on{display:block}
+.auth{max-width:420px;margin:40px auto;padding:0 16px;width:100%}
+.hidden{display:none!important}
+.ticker{font-variant-numeric:tabular-nums;font-weight:700}
+.stage{display:flex;gap:4px;flex-wrap:wrap}
+.stage span{font-size:11px;padding:2px 7px;border-radius:6px;border:1px solid var(--line);color:var(--mut)}
+.stage span.on{color:var(--acc);border-color:var(--acc)}
+.views-list .item{display:block}
+@media (max-width:760px){
+  body{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+  .app{grid-template-columns:minmax(0,1fr)}
+  .rail{position:static;max-height:none}
+  .rail .navwrap{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px}
+  .rail .grp{display:none}
+  .rail button.nav{width:auto;white-space:nowrap}
+  .view{padding:14px 0}
+  .top{padding:12px 0}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div id="authRoot" class="hidden"></div>
+<div id="appRoot" class="app hidden">
+  <aside class="rail" aria-label="Pages">
+    <div class="brand">VISIONWEAVER</div>
+    <div class="sub">Master System · one build · v3 · Hosted in this viewer, no Supabase writes</div>
+    <div class="navwrap" id="nav"></div>
+  </aside>
+  <main class="main">
+    <div class="top">
+      <span id="modeBadge" class="badge"></span>
+      <strong id="pageTitle"></strong>
+      <span class="mut small" id="ticker"></span>
+      <span style="flex:1"></span>
+      <button id="btnMode">Switch to Blank</button>
+      <button id="btnExport">Export workspace JSON</button>
+      <button id="btnSignOut">Sign out</button>
+    </div>
+    <div class="view" id="view"></div>
+  </main>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+"use strict";
+/* ============ STORAGE (per viewer, this browser only) ============ */
+var STORE_KEY = "vw-master-v3";
+function loadAll(){ try{ return JSON.parse(localStorage.getItem(STORE_KEY)) || {accounts:{},session:null,users:{}}; }catch(e){ return {accounts:{},session:null,users:{}}; } }
+function saveAll(all){ try{ localStorage.setItem(STORE_KEY, JSON.stringify(all)); return true; }catch(e){ return false; } }
+var ALL = loadAll();
+function me(){ return ALL.session ? ALL.session.email : null; }
+function userState(){
+  var email = me(); if(!email) return null;
+  if(!ALL.users[email]) ALL.users[email] = {mode:"demo", proposals:[], holds:[], holdStage:{}, gateLog:[], loops:[], worlds:[], chars:[], views:{}, tier:null, activity:[]};
+  if(!ALL.users[email].holdStage) ALL.users[email].holdStage = {};
+  if(!ALL.users[email].items) ALL.users[email].items = {};
+  if(!ALL.users[email].gstat) ALL.users[email].gstat = {};
+  return ALL.users[email];
+}
+function persist(){ var ok = saveAll(ALL); if(!ok) toast("Could not save in this browser. Changes are not kept."); return ok; }
+function logAct(text){ var u = userState(); if(!u) return; u.activity.unshift({at:new Date().toISOString(), text:text}); u.activity = u.activity.slice(0,50); }
+function toast(msg){ var t=document.getElementById("toast"); t.textContent=msg; t.classList.add("on"); clearTimeout(toast._t); toast._t=setTimeout(function(){t.classList.remove("on");},2600); }
+
+/* ============ HASH (SHA-256 via SubtleCrypto; plain fallback if unavailable) ============ */
+async function hashPw(pw){
+  try{
+    var buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(pw));
+    return Array.from(new Uint8Array(buf)).map(function(b){return b.toString(16).padStart(2,"0");}).join("");
+  }catch(e){ return "plain:" + pw; }
+}
+
+/* ============ REAL WORK (Demo) — each record carries its label ============ */
+/* Real = work the owner did; recorded in the source named on each row. Sample = placeholder data, labelled. */
+var DEMO = {
+  projects: [
+    {name:"Crossroads of Identity · Season One · Episode 1 · Part 01", label:"Real", status:"Auto Generate with testing", next:"Director approves memorial stills M07–M13, then the first production run.", src:"Master Dashboard, app schema (projects row)"},
+    {name:"Fireside Ep 1 (v3) — Photorealistic Master", label:"Real", status:"Staged — QC gate", next:"Publish waits on the word APPROVED at Gate 2. 17:05 master, 1280×720, captions burned.", src:"2.0 page record; file path not verified"},
+    {name:"Fireside Kids Ep 1", label:"Real", status:"Assembled — publish held", next:"Upload held for the owner's explicit word.", src:"2.0 page record"},
+    {name:"Crossroads of Identity — Part 2", label:"Real", status:"Shot 1 of 15 local", next:"Remaining shots carry a credit cost, stated before any render.", src:"2.0 page record"},
+    {name:"Pepsi Zero Sugar · Kick The Crave", label:"Real", status:"Edit v1.2", next:"Lesson kept: avatars must be culturally and contextually authentic, never stereotyped.", src:"Master Dashboard (projects row)"},
+    {name:"Localized Avatar + Historical Space Framework", label:"Real", status:"Strategy recorded; not yet wired into Crossroads", next:"Integrate into the Crossroads S1E1 Part 01 pipeline.", src:"Master Dashboard (projects row)"},
+    {name:"Golden Corral · Family Dining", label:"Real", status:"Storyboard v1.0", next:"Confirm the six storyboard slots and voice-over lines.", src:"Master Dashboard (projects row)"},
+    {name:"Children's Series · Momo & the Moonbeans", label:"Real", status:"Pilot script", next:"Pilot first; Season 2 sits in initiatives.", src:"Master Dashboard (projects row)"}
+  ],
+  worlds: [
+    {name:"Grand's Room — Fireside", kind:"Interior", note:"Locked still + world sheet", label:"Real"},
+    {name:"Crossroads Street — 1920s Chicago", kind:"Exterior", note:"Reference stills", label:"Real"},
+    {name:"Radio Corner — Fireside", kind:"Interior", note:"Locked still", label:"Real"}
+  ],
+  voices: [
+    {name:"Solemn Pillar", role:"Radio / narration — Steve's delivery voice", status:"Locked", label:"Real"},
+    {name:"Homespun Basket", role:"Grand — Fireside teller", status:"Locked", label:"Real"},
+    {name:"Tender Cushion", role:"Nannie", status:"Locked", label:"Real"},
+    {name:"Wise Lighthouse", role:"Wai Po", status:"Locked", label:"Real"},
+    {name:"Husky Campfire", role:"Papi", status:"Locked", label:"Real"},
+    {name:"Abashed Blossom (Midwestern)", role:"Nadia + Executive Assistant pick", status:"Locked — Candidate 1", label:"Real"}
+  ],
+  books: [
+    {name:"Book 1", note:"Script v7 locked — 449 lines", tone:"ok"},
+    {name:"Book 2", note:"Indexed", tone:"info"},
+    {name:"Book 3", note:"Indexed", tone:"info"},
+    {name:"Book 4", note:"Indexed", tone:"info"},
+    {name:"Book 5", note:"Indexed", tone:"info"},
+    {name:"Book 6", note:"Manuscript body incomplete — flagged by index", tone:"warn"},
+    {name:"Book 7", note:"Indexed", tone:"info"}
+  ],
+  cast: [
+    {name:"Grand", status:"Locked", label:"Sample"},
+    {name:"Marcus", status:"Locked", label:"Sample"},
+    {name:"Secretary (Executive Assistant)", status:"Locked", label:"Sample"}
+  ],
+  holdQueue: [
+    {title:"Fireside Ep 1 (v3) — Photorealistic Master", stage:0, label:"Real"},
+    {title:"Crossroads Part 2 batch", stage:0, label:"Real"}
+  ],
+  kpi: {views:2400000, igReelsLive:12, ytPrivate:11, productionSpend:7.10, episodesStaged:30}
+};
+var STAGES = ["Cast","Voice","Animate","Assemble","Publish"];
+var TIERS = [
+  {name:"Starter", text:"Core studio: projects, worlds, characters, media library, one production lane.", inc:["Projects & canon","1 production lane","Save Map — local + 1 cloud home"]},
+  {name:"Studio", text:"Adds the full pipeline: QC & Edit Studio, Hold Queue governance, books lane.", inc:["Everything in Starter","QC & Edit Studio","Books → KDP lane"]},
+  {name:"Pro", text:"Adds the Provider Router with cost ceilings, performance capture, KPI reporting.", inc:["Everything in Studio","Provider Router + cost ceilings","KPI reporting"]},
+  {name:"Flagship", text:"Self-hosted platform, own GPU nodes, agent layer under grants, enterprise terms.", inc:["Everything in Pro","Self-hosted deployment","Agent layer under grants"]}
+];
+var CONNECTIONS = [
+  ["Supabase — Master Dashboard","Not wired. Owner's credential step (decision 7).","warn"],
+  ["Vercel — team Estibancreations","Not checked from this window. Two stale BLOCKED projects archived and paused.","warn"],
+  ["GitHub — VisionWeaver repo","Source kit committed to main. Read from the repo, not live-checked here.","info"],
+  ["Google Drive — VisionWeaver Hub","Canonical record filed. Not live-checked here.","info"],
+  ["Dropbox — Save Map hub","Not connected. Needs your sign-in.","warn"],
+  ["Runway / OpenAI / Zapier / others","Recorded as not connected or reference only in the 2.0 source. Not re-verified here.","info"]
+];
+var PAGES = [
+  ["CORE",[["home","Home","built"],["vision","Vision Builder","todo"],["strategic","Strategic Planner","todo"],["initiatives","Initiatives","todo"],["programs","Programs & Projects","built"],["copilot","AI Co-Pilot (THELMA)","built"],["cmi","CMI","todo"],["guild","Directors Guild","built"],["teams","Teams","todo"],["csuite","C-Suite","todo"]]],
+  ["CREATE / PRODUCTION",[["create","Create & Produce","todo"],["books","Book Creation","built"],["avatars","Avatar Engineering","built"],["worlds","Worlds & Locations","built"],["design","Design Studio","todo"],["designcomm","Design & Commercial","todo"],["scene","Scene & Production","todo"],["media","Media Library","todo"],["post","Post Production","todo"],["distrib","Distribution & Growth","todo"]]],
+  ["GOVERN",[["quality","Quality & Audit (Gate 2)","built"],["finance","Finance & Accounting","todo"],["security","IT & Security","todo"],["resources","Resources","todo"],["assets","Assets & Knowledge","todo"],["reports","Reports & Insights (KPI)","built"],["settings","Settings","built"]]],
+  ["FOLDED IN FROM 2.0",[["cast","Characters / Cast","built"],["voices","Voice Library","built"],["hold","Hold Queue","built"],["loop","Loop Engine & Run Manifests","built"],["savemap","Save Map & Storage","built"],["tiers","Plans & Tiers","built"],["connections","Connections","built"]]]
+];
+var PAGE_FLAT = [];
+PAGES.forEach(function(g){ g[1].forEach(function(p){ PAGE_FLAT.push({id:p[0],label:p[1],state:p[2],group:g[0]}); }); });
+var VIEW_NAMES = ["V1","V2","V3"];
+
+/* ============ MODE DATA: Demo shows the real sample set; Blank shows only what the owner adds ============ */
+function data(){
+  var u = userState();
+  var demo = u.mode === "demo";
+  return {
+    demo: demo,
+    projects: demo ? DEMO.projects : [],
+    worlds: (demo ? DEMO.worlds : []).concat(u.worlds),
+    voices: demo ? DEMO.voices : [],
+    books: demo ? DEMO.books : [],
+    cast: demo ? DEMO.cast : [],
+    holds: (demo ? DEMO.holdQueue : []).map(function(h){ var s = u.holdStage[h.title]; return s===undefined ? h : {title:h.title, stage:s, label:h.label}; }).concat(u.holds),
+    kpi: demo ? DEMO.kpi : {views:0, igReelsLive:0, ytPrivate:0, productionSpend:0, episodesStaged:0},
+    proposals: u.proposals,
+    gateLog: u.gateLog,
+    loops: u.loops,
+    activity: u.activity
+  };
+}
+function labelTag(l){ return l==="Sample" ? '<span class="tag sample">Sample</span>' : (l==="Real" ? '<span class="tag real">Real</span>' : ""); }
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g, function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
+function stageHtml(i){ return '<div class="stage">'+STAGES.map(function(s,k){return '<span class="'+(k===i?'on':'')+'">'+s+'</span>';}).join("")+'</div>'; }
+
+/* ============ VIEWS (Visual Views V1/V2/V3 really recompose the Worlds page) ============ */
+function renderWorlds(d){
+  var u = userState(); var v = u.views.worlds || "V1";
+  var form = '<div class="card"><h2>Add a world</h2><div class="row"><input id="worldName" placeholder="World name" aria-label="World name" style="flex:1 1 200px"><input id="worldNote" placeholder="Note" aria-label="World note" style="flex:1 1 200px"><button class="pri" data-act="addWorld">Save world</button></div></div>';
+  var picks = '<div class="tabs" role="group" aria-label="Visual view">'+VIEW_NAMES.map(function(x){return '<button aria-pressed="'+(x===v)+'" data-act="view" data-page="worlds" data-v="'+x+'">'+x+'</button>';}).join("")+'</div>';
+  var body;
+  if(!d.worlds.length) body = '<div class="card mut">No worlds yet. Add one above.</div>';
+  else if(v==="V1") body = '<div class="grid">'+d.worlds.map(function(w){return '<div class="card"><h3>'+esc(w.name)+' '+labelTag(w.label)+'</h3><div class="mut small">'+esc(w.kind||"")+'</div><p>'+esc(w.note||"")+'</p></div>';}).join("")+'</div>';
+  else if(v==="V2") body = '<div class="list views-list">'+d.worlds.map(function(w){return '<div class="item"><div><strong>'+esc(w.name)+'</strong> '+labelTag(w.label)+'<div class="mut small">'+esc(w.kind||"")+' · '+esc(w.note||"")+'</div></div></div>';}).join("")+'</div>';
+  else body = '<div class="card scroll"><table><thead><tr><th>World</th><th>Kind</th><th>Note</th><th>Label</th></tr></thead><tbody>'+d.worlds.map(function(w){return '<tr><td>'+esc(w.name)+'</td><td>'+esc(w.kind||"")+'</td><td>'+esc(w.note||"")+'</td><td>'+labelTag(w.label)+'</td></tr>';}).join("")+'</tbody></table></div>';
+  return '<h1>Worlds & Locations</h1><p class="mut">Visual view '+v+' changes the layout, not just the label.</p>'+picks+form+body;
+}
+
+/* ============ PAGES ============ */
+var RENDER = {
+  home: function(d){
+    var u = userState();
+    return '<h1>Home</h1><p class="mut">'+(d.demo?'Demo mode: the real work and the labelled sample set.':'Blank mode: nothing loaded. Only what you add appears here.')+'</p>'+
+    '<div class="grid">'+
+      '<div class="card"><h3>Projects</h3><div class="ticker">'+d.projects.length+'</div><div class="mut small">'+(d.demo?'Real records':'none yet')+'</div></div>'+
+      '<div class="card"><h3>Worlds</h3><div class="ticker">'+d.worlds.length+'</div></div>'+
+      '<div class="card"><h3>Hold cards</h3><div class="ticker">'+d.holds.length+'</div></div>'+
+      '<div class="card"><h3>Waiting for Guild approval</h3><div class="ticker">'+d.proposals.filter(function(p){return p.status==="PENDING";}).length+'</div></div>'+
+    '</div>'+
+    '<div class="card"><h2>Live projects</h2><div class="list">'+(d.projects.length?d.projects.map(function(p){return '<div class="item"><div><strong>'+esc(p.name)+'</strong> '+labelTag(p.label)+'<div class="mut small">'+esc(p.status)+'</div></div><span class="tag info">'+esc(p.src||"")+'</span></div>';}).join(""):'<div class="mut">Nothing here yet.</div>')+'</div></div>'+
+    '<div class="card"><h2>Recent actions (only real ones)</h2><div class="list">'+(d.activity.length?d.activity.slice(0,8).map(function(a){return '<div class="item"><div>'+esc(a.text)+'</div><span class="small mut">'+esc(a.at.slice(11,19))+' UTC</span></div>';}).join(""):'<div class="mut">No actions yet.</div>')+'</div></div>';
+  },
+  programs: function(d){
+    return '<h1>Programs & Projects</h1>'+(d.projects.length?'<div class="list">'+d.projects.map(function(p){return '<div class="card"><h3>'+esc(p.name)+' '+labelTag(p.label)+'</h3><div class="mut">'+esc(p.status)+'</div><p>'+esc(p.next)+'</p><div class="small mut">Source: '+esc(p.src)+'</div></div>';}).join("")+'</div>':'<div class="card mut">No projects. Add real ones in Demo, or start from Blank.</div>');
+  },
+  cast: function(d){
+    return '<h1>Characters / Cast</h1><p class="mut">Bundle builder with lock chain. Demo cast is labelled Sample.</p>'+
+    '<div class="card"><div class="row"><input id="charName" placeholder="Character name" aria-label="Character name" style="flex:1 1 220px"><button class="pri" data-act="addChar">Create character</button></div></div>'+
+    '<div class="list">'+d.cast.map(function(c){return '<div class="item"><div><strong>'+esc(c.name)+'</strong> '+labelTag(c.label)+'</div><span class="tag ok">'+esc(c.status)+'</span></div>';}).join("")+
+    (userState().chars||[]).map(function(c){return '<div class="item"><div><strong>'+esc(c.name)+'</strong> <span class="tag real">Real</span></div><button data-act="lockChar" data-id="'+esc(c.id)+'">'+(c.locked?'Locked':'Lock')+'</button></div>';}).join("")+'</div>';
+  },
+  voices: function(d){
+    return '<h1>Voice Library</h1>'+(d.voices.length?'<div class="list">'+d.voices.map(function(v){return '<div class="item"><div><strong>'+esc(v.name)+'</strong> '+labelTag(v.label)+'<div class="mut small">'+esc(v.role)+'</div></div><span class="tag ok">'+esc(v.status)+'</span></div>';}).join("")+'</div>':'<div class="card mut">No voices in Blank.</div>');
+  },
+  books: function(d){
+    return '<h1>Book Creation</h1>'+(d.books.length?'<div class="list">'+d.books.map(function(b){return '<div class="item"><strong>'+esc(b.name)+'</strong><span class="tag '+b.tone+'">'+esc(b.note)+'</span></div>';}).join("")+'</div>':'<div class="card mut">No books in Blank.</div>');
+  },
+  worlds: renderWorlds,
+  avatars: function(d){
+    return '<h1>Avatar Engineering</h1><div class="card"><h3>Localized Avatar framework</h3><p>Maps time period, real place, season and culture to how avatars look and how places are built. No stereotypes. The lesson came from the Pepsi commercial.</p><div class="small mut">Status: strategy recorded; not yet wired into Crossroads. Source: Master Dashboard, projects row.</div></div>';
+  },
+  hold: function(d){
+    return '<h1>Hold Queue</h1><p class="mut">Cast → Voice → Animate → Assemble → Publish. Each advance is a real action.</p>'+
+    '<div class="card"><div class="row"><input id="holdTitle" placeholder="Title for a new hold card" aria-label="Hold card title" style="flex:1 1 220px"><button class="pri" data-act="addHold">Add card</button></div></div>'+
+    '<div class="list">'+(d.holds.length?d.holds.map(function(h,i){return '<div class="card"><div class="row" style="justify-content:space-between"><strong>'+esc(h.title)+'</strong>'+labelTag(h.label)+'</div>'+stageHtml(h.stage)+'<div class="row" style="margin-top:8px"><button data-act="advHold" data-i="'+i+'" '+(h.stage>=4?'disabled':'')+'>Advance to '+(h.stage>=4?'done':STAGES[h.stage+1])+'</button></div></div>';}).join(""):'<div class="card mut">No hold cards.</div>')+'</div>';
+  },
+  copilot: function(d){
+    return '<h1>AI Co-Pilot (THELMA)</h1><p class="mut">THELMA proposes only. It never publishes, sends, runs or spends. Every proposal goes to the Directors Guild queue as PENDING.</p>'+
+    '<div class="card"><h2>Propose</h2><label for="propTitle">Title</label><input id="propTitle" style="margin-bottom:8px"><label for="propBody">What you want proposed</label><textarea id="propBody" rows="4"></textarea><div class="row" style="margin-top:8px"><button class="pri" data-act="propose">File proposal to the Guild</button></div></div>';
+  },
+  guild: function(d){
+    return '<h1>Directors Guild</h1><p class="mut">Approve or leave PENDING. Approvals persist.</p><div class="list">'+(d.proposals.length?d.proposals.map(function(p,i){return '<div class="item"><div><strong>'+esc(p.title)+'</strong><div class="small mut">'+esc(p.body)+'</div></div><div class="row"><span class="tag '+(p.status==="APPROVED"?"ok":"warn")+'">'+p.status+'</span>'+(p.status==="PENDING"?'<button data-act="approve" data-i="'+i+'">Approve</button>':'')+'</div></div>';}).join(""):'<div class="card mut">No proposals yet. File one from AI Co-Pilot.</div>')+'</div>';
+  },
+  quality: function(d){
+    return '<h1>Quality & Audit — Gate 2</h1><p class="mut">Gate 2 blocks any publish unless the word APPROVED is entered. Both the attempt and its result are recorded.</p>'+
+    '<div class="card"><label for="gateWord">Type the word to publish</label><div class="row"><input id="gateWord" autocomplete="off" style="flex:1 1 220px"><button class="pri" data-act="gate">Attempt publish</button></div></div>'+
+    '<div class="card"><h2>Gate record</h2><div class="list">'+(d.gateLog.length?d.gateLog.slice(0,10).map(function(g){return '<div class="item"><div>'+esc(g.action)+'</div><span class="tag '+(g.passed?"ok":"bad")+'">'+(g.passed?"Passed":"Blocked")+'</span></div>';}).join(""):'<div class="mut">No attempts yet.</div>')+'</div></div>';
+  },
+  loop: function(d){
+    var stages = ["Conversation","Images","Video","QC","Assembly","Publish gate"];
+    return '<h1>Loop Engine & Run Manifests</h1><div class="card"><h2>Engine stages</h2><div class="stage">'+stages.map(function(s){return '<span>'+s+'</span>';}).join("")+'</div><p class="small mut">Source: 2.0 page record. Three hard gates are recorded there; this build lists only the one it names (IG 429).</p></div>'+
+    '<div class="card"><h2>Register a run manifest</h2><div class="row"><input id="loopRef" placeholder="Manifest reference, e.g. run-001" aria-label="Manifest reference" style="flex:1 1 220px"><button class="pri" data-act="regLoop">Register</button></div></div>'+
+    '<div class="card"><h2>Registry</h2><div class="list">'+(d.loops.length?d.loops.map(function(l){return '<div class="item"><span>'+esc(l.ref)+'</span><span class="tag real">Registered</span></div>';}).join(""):'<div class="mut">No manifests registered in this window. The 40 historical manifests are counted in the 2.0 source, not imported.</div>')+'</div></div>';
+  },
+  savemap: function(d){
+    return '<h1>Save Map & Storage</h1><div class="card"><h2>Storage homes</h2><div class="list">'+
+      '<div class="item"><span>Dropbox hub</span><span class="tag warn">Not connected</span></div>'+
+      '<div class="item"><span>Google Drive — VisionWeaver Hub</span><span class="tag info">Recorded, not live-checked</span></div></div></div>'+
+      '<div class="card"><h2>Export</h2><p>Download the workspace as JSON. Demo exports include the Sample and Real labels.</p><button class="pri" data-act="export">Export workspace JSON</button></div>';
+  },
+  tiers: function(d){
+    var u = userState();
+    return '<h1>Plans & Tiers</h1><div class="grid">'+TIERS.map(function(t){return '<div class="card"><h3>'+t.name+'</h3><p>'+t.text+'</p><ul class="small">'+t.inc.map(function(i){return '<li>'+i+'</li>';}).join("")+'</ul><button data-act="tier" data-t="'+t.name+'" '+(u.tier===t.name?'class="pri"':'')+'>'+(u.tier===t.name?'Saved working tier':'Save as working tier')+'</button></div>';}).join("")+'</div>';
+  },
+  reports: function(d){
+    var k = d.kpi;
+    return '<h1>Reports & Insights (KPI)</h1><p class="mut">'+(d.demo?'Sample figures typed into the build. They are not read from any live account.':'No figures in Blank.')+'</p>'+
+    '<div class="grid">'+
+      '<div class="card"><h3>Views '+labelTag(d.demo?"Sample":"")+'</h3><div class="ticker">'+k.views.toLocaleString("en-US")+'</div></div>'+
+      '<div class="card"><h3>IG reels live '+labelTag(d.demo?"Sample":"")+'</h3><div class="ticker">'+k.igReelsLive+'</div></div>'+
+      '<div class="card"><h3>YT private '+labelTag(d.demo?"Sample":"")+'</h3><div class="ticker">'+k.ytPrivate+'</div></div>'+
+      '<div class="card"><h3>Production spend '+labelTag(d.demo?"Sample":"")+'</h3><div class="ticker">$'+k.productionSpend.toFixed(2)+'</div></div>'+
+    '</div>';
+  },
+  settings: function(d){
+    var u = userState();
+    var rows = PAGE_FLAT.filter(function(p){return p.id==="worlds";}).map(function(p){return '<div class="item"><span>'+p.label+'</span><span class="small mut">Current: '+(u.views[p.id]||"V1")+'</span></div>';}).join("");
+    return '<h1>Settings</h1>'+
+    '<div class="card"><h2>Mode</h2><p>'+(d.demo?'Demo (real work and labelled sample set)':'Blank (nothing loaded)')+'</p><button data-act="mode">Switch to '+(d.demo?'Blank':'Demo')+'</button></div>'+
+    '<div class="card"><h2>Visual Views</h2><p class="small mut">Picking a view recomposes the page. Worlds is wired; other pages are not yet.</p><div class="list">'+rows+'</div></div>'+
+    '<div class="card"><h2>Directives D1–D16</h2><p class="mut">The directive text is not in the source kit. It waits on the final directives PDF (ROADMAP: D-label check, pending since Oct 30). Nothing is invented here.</p></div>'+
+    '<div class="card"><h2>Account</h2><p class="small mut">Accounts live in this app\'s own browser storage, separate from Supabase and Vercel.</p><button data-act="signout">Sign out</button></div>';
+  },
+  connections: function(d){
+    return '<h1>Connections</h1><p class="mut">Honest status only. Nothing here reads "Connected" without a live check. This window did not run one.</p><div class="list">'+CONNECTIONS.map(function(c){return '<div class="item"><div><strong>'+esc(c[0])+'</strong><div class="small mut">'+esc(c[1])+'</div></div><span class="tag '+c[2]+'">'+(c[2]==="warn"?"Not wired / not checked":"Recorded")+'</span></div>';}).join("")+'</div>';
+  }
+};
+
+/* ============ BUILT-PAGE ACTIONS ============ */
+function act(name, el){
+  var u = userState(); var d = data();
+  if(name==="mode"){ u.mode = u.mode==="demo" ? "blank" : "demo"; logAct("Switched to "+u.mode+" mode"); persist(); render(); return; }
+  if(name==="view"){ u.views[el.dataset.page] = el.dataset.v; logAct("Visual view "+el.dataset.v+" for "+el.dataset.page); persist(); render(); return; }
+  if(name==="addWorld"){ var n=document.getElementById("worldName").value.trim(); if(!n){toast("Enter a world name."); return;} u.worlds.push({name:n, kind:"", note:document.getElementById("worldNote").value.trim(), label:"Real"}); logAct("Saved world: "+n); persist(); render(); return; }
+  if(name==="addChar"){ var c=document.getElementById("charName").value.trim(); if(!c){toast("Enter a character name."); return;} u.chars=u.chars||[]; u.chars.push({id:"c"+Date.now(), name:c, locked:false}); logAct("Created character: "+c); persist(); render(); return; }
+  if(name==="lockChar"){ var ch=(u.chars||[]).find(function(x){return x.id===el.dataset.id;}); if(ch){ch.locked=true; logAct("Locked character: "+ch.name); persist(); render();} return; }
+  if(name==="addHold"){ var t=document.getElementById("holdTitle").value.trim(); if(!t){toast("Enter a title."); return;} u.holds.push({title:t, stage:0, label:"Real"}); logAct("Added hold card: "+t); persist(); render(); return; }
+  if(name==="advHold"){ var h=d.holds[+el.dataset.i]; if(!h||h.stage>=4) return; var next=h.stage+1; var owned=u.holds.find(function(x){return x.title===h.title;}); if(owned) owned.stage=next; else { u.holdStage[h.title]=next; } logAct("Advanced hold card to "+STAGES[next]+": "+h.title); persist(); render(); return; }
+  if(name==="propose"){ var pt=document.getElementById("propTitle").value.trim(), pb=document.getElementById("propBody").value.trim(); if(!pt||!pb){toast("Add a title and a body."); return;} u.proposals.push({title:pt, body:pb, status:"PENDING"}); logAct("THELMA filed proposal (PENDING): "+pt); persist(); toast("Filed to the Guild as PENDING. Nothing was published."); render(); return; }
+  if(name==="approve"){ var p=u.proposals[+el.dataset.i]; if(!p) return; p.status="APPROVED"; logAct("Approved proposal: "+p.title); persist(); render(); return; }
+  if(name==="gate"){ var w=document.getElementById("gateWord").value; var ok = w==="APPROVED"; u.gateLog.unshift({action:"Publish attempt"+(ok?" with APPROVED":" without APPROVED"), passed:ok, at:new Date().toISOString()}); logAct(ok?"Gate 2 passed: publish recorded. Nothing left the app.":"Gate 2 blocked a publish without APPROVED"); persist(); toast(ok?"Gate 2 passed. Recorded. Nothing was sent anywhere.":"Blocked. The word APPROVED is required and the attempt is recorded."); render(); return; }
+  if(name==="regLoop"){ var r=document.getElementById("loopRef").value.trim(); if(!r){toast("Enter a manifest reference."); return;} u.loops.push({ref:r}); logAct("Registered loop manifest: "+r); persist(); render(); return; }
+  if(name==="tier"){ u.tier=el.dataset.t; logAct("Saved working tier: "+u.tier); persist(); render(); return; }
+  if(name==="gAdd"){
+    var pid = el.dataset.page, nm = document.getElementById("gName-"+pid).value.trim();
+    if(!nm){ toast("Enter a name first."); return; }
+    var stv = document.getElementById("gStatus-"+pid).value;
+    var amtEl = document.getElementById("gAmt-"+pid);
+    var entry = {name:nm, status:stv};
+    if(amtEl){ entry.amount = Math.max(0, Number(amtEl.value) || 0); }
+    u.items[pid] = u.items[pid] || []; u.items[pid].push(entry);
+    logAct("Added to "+GP[pid].title+": "+nm); persist(); render(); return;
+  }
+  if(name==="gDel"){
+    var pid2 = el.dataset.page; var list = u.items[pid2] || [];
+    var removed = list.splice(+el.dataset.i, 1);
+    if(removed[0]) logAct("Deleted from "+GP[pid2].title+": "+removed[0].name);
+    persist(); render(); return;
+  }
+  if(name==="export"){ exportWorkspace(); return; }
+  if(name==="signout"){ signOut(); return; }
+}
+
+/* ============ EXPORT (in-page download is inert in some viewers; show text instead) ============ */
+function exportWorkspace(){
+  var u = userState(); var out = JSON.stringify({exported:new Date().toISOString(), mode:u.mode, workspace:data()}, null, 2);
+  var box = document.getElementById("view");
+  var ta = document.getElementById("exportBox");
+  if(ta){ ta.remove(); }
+  var pre = document.createElement("div"); pre.id="exportBox"; pre.className="card";
+  pre.innerHTML = '<h2>Workspace JSON</h2><p class="small mut">Copy this text. Downloads may be blocked in some viewers.</p><textarea id="exportText" rows="10" readonly aria-label="Workspace JSON"></textarea><div class="row" style="margin-top:8px"><button id="copyBtn">Copy</button></div>';
+  box.prepend(pre);
+  document.getElementById("exportText").value = out;
+  document.getElementById("copyBtn").addEventListener("click", function(){
+    try{ navigator.clipboard.writeText(out).then(function(){toast("Copied.");}, function(){ document.getElementById("exportText").select(); toast("Select and copy the text."); }); }
+    catch(e){ document.getElementById("exportText").select(); toast("Select and copy the text."); }
+  });
+}
+
+/* ============ AUTH ============ */
+function renderAuth(mode){
+  var root = document.getElementById("authRoot");
+  root.classList.remove("hidden");
+  root.innerHTML =
+    '<div class="auth"><div class="card">'+
+    '<h1>VisionWeaver Master System</h1>'+
+    '<p class="small mut">Accounts live in this app\'s own browser storage, separate from Supabase and Vercel. A Supabase or Google password will not work here. Create your account first.</p>'+
+    '<div class="tabs" role="tablist" style="margin:10px 0"><button role="tab" aria-selected="'+(mode==="create")+'" data-auth="create" aria-pressed="'+(mode==="create")+'">Create account</button><button role="tab" aria-selected="'+(mode==="signin")+'" data-auth="signin" aria-pressed="'+(mode==="signin")+'">Sign in</button></div>'+
+    '<form id="authForm" novalidate>'+
+    '<label for="aEmail">Email</label><input id="aEmail" type="email" autocomplete="username" style="margin-bottom:8px">'+
+    '<label for="aPass">Password</label><input id="aPass" type="password" autocomplete="'+(mode==="create"?"new-password":"current-password")+'" style="margin-bottom:8px">'+
+    '<p id="authMsg" class="small" role="alert" style="color:var(--bad);min-height:18px"></p>'+
+    '<button class="pri" type="submit" style="width:100%">'+(mode==="create"?"Create account":"Sign in")+'</button>'+
+    '</form></div></div>';
+  root.querySelectorAll("[data-auth]").forEach(function(b){ b.addEventListener("click", function(){ renderAuth(b.dataset.auth); }); });
+  document.getElementById("authForm").addEventListener("submit", async function(ev){
+    ev.preventDefault();
+    var email = document.getElementById("aEmail").value.trim().toLowerCase();
+    var pass = document.getElementById("aPass").value;
+    var msg = document.getElementById("authMsg");
+    if(!/^\S+@\S+\.\S+$/.test(email)){ msg.textContent="Enter a valid email."; return; }
+    if(pass.length<8){ msg.textContent="Password must be at least 8 characters."; return; }
+    var h = await hashPw(pass);
+    if(mode==="create"){
+      if(ALL.accounts[email]){ msg.textContent="That account already exists. Sign in instead."; return; }
+      ALL.accounts[email] = {hash:h, created:new Date().toISOString()};
+    } else {
+      if(!ALL.accounts[email] || ALL.accounts[email].hash!==h){ msg.textContent="No account matches that email and password. Create the account first, on the Create account tab."; return; }
+    }
+    ALL.session = {email:email, startedAt:new Date().toISOString(), heartbeat:new Date().toISOString()};
+    persist(); start();
+  });
+}
+function signOut(){ ALL.session = null; persist(); stopTicker(); document.getElementById("appRoot").classList.add("hidden"); renderAuth("signin"); }
+
+/* ============ TICKER (from the real sign-in time; heartbeat saved every 15 s) ============ */
+var tickT = null, hbT = null;
+function fmt(ms){ var s=Math.floor(ms/1000), h=Math.floor(s/3600), m=Math.floor(s%3600/60), x=s%60; return [h,m,x].map(function(n){return String(n).padStart(2,"0");}).join(":"); }
+function startTicker(){
+  stopTicker();
+  tickT = setInterval(function(){
+    if(!ALL.session) return;
+    var since = Date.now() - new Date(ALL.session.startedAt).getTime();
+    document.getElementById("ticker").textContent = "Signed in " + fmt(since);
+  }, 1000);
+  hbT = setInterval(function(){ if(ALL.session){ ALL.session.heartbeat=new Date().toISOString(); persist(); } }, 15000);
+}
+function stopTicker(){ clearInterval(tickT); clearInterval(hbT); }
+
+/* ============ HEALTH: only real checks, never a painted green ============ */
+function localCheck(){
+  try{ var k="vw-probe"; localStorage.setItem(k,"1"); var ok=localStorage.getItem(k)==="1"; localStorage.removeItem(k); return ok ? {ok:true} : {ok:false, reason:"Read back did not match"}; }
+  catch(e){ return {ok:false, reason:"Storage unavailable: "+e.message}; }
+}
+
+/* ============ GENERIC PAGES (the 17 placeholders, now built) ============ */
+/* Purpose text is copied from the page registry in Master Dashboard. Seeds are Real records from the sources named, or labelled Sample. */
+var GP = {
+  vision:{title:"Vision Builder",purpose:"Prompt-to-project intake for videos, images, books and movies; model selection, references and approval.",statuses:["Intake","Drafting","Approved"],seed:[{name:"Sample — Momo & the Moonbeans opening prompt",status:"Drafting",label:"Sample"}]},
+  strategic:{title:"Strategic Planner",purpose:"Plan, align, execute and measure objectives, milestones, dependency and cost.",statuses:["Planned","On track","At risk","Done"],seed:[{name:"Finish Stage 2 quantification for ARC-01 (Passover-Class)",status:"On track",label:"Real",note:"The Arc · next step from Master Dashboard"},{name:"Integrate Localized Avatar framework into Crossroads S1E1 Part 01",status:"Planned",label:"Real",note:"Master Dashboard, projects row"}]},
+  initiatives:{title:"Initiatives",purpose:"Kanban with Intake, Planning, Progress, Review, Completed; live records and drag and drop with audit.",statuses:["Intake","Planning","Progress","Review","Completed"],seed:[
+    {name:"CMGIO Autopilot (Growth)",status:"Progress",label:"Real"},{name:"Director Studio: run many projects, works and documents",status:"Intake",label:"Real"},{name:"Crossroads Expansion (Series)",status:"Planning",label:"Real"},{name:"Children's Series S2 (Education)",status:"Intake",label:"Real"},{name:"Agent Orchestration (Platform)",status:"Review",label:"Real"},{name:"VisionWeaver Décor store and AI curator",status:"Intake",label:"Real"},{name:"Wire the Localized Avatar framework into Crossroads",status:"Planning",label:"Real"},{name:"Design Studio Store (Commerce)",status:"Progress",label:"Real"},{name:"African Migration (Documentary)",status:"Intake",label:"Real"},{name:"Federal Grant Tracking (Funding)",status:"Review",label:"Real"},{name:"Education Curriculum (Learning)",status:"Completed",label:"Real"},{name:"Mobile App (Platform)",status:"Planning",label:"Real"}]},
+  cmi:{title:"CMI",purpose:"Creative and market intelligence with attributable sources and observed trends; no fabricated analytics.",statuses:["Signal","Watching","Acted on"],seed:[]},
+  teams:{title:"Teams",purpose:"People, membership, invitations, team tasks, department collaboration.",statuses:["Invited","Active","Paused"],seed:[{name:"Sample — Production lead",status:"Active",label:"Sample"}]},
+  csuite:{title:"C-Suite",purpose:"Executive agents including THELMA and CMGIO; delegation, role-based authority, reports.",statuses:["Active","Paused"],seed:[{name:"THELMA — propose only, Guild approval required",status:"Active",label:"Real",note:"Page registry"},{name:"CMGIO — growth agent",status:"Active",label:"Real",note:"Page registry"}]},
+  create:{title:"Create & Produce",purpose:"Start a book, commercial, film, image, series or clip; select project, lock references, and run preflight.",statuses:["Started","Preflight","Locked","Producing"],seed:[{name:"Crossroads of Identity · S1E1 · Part 01",status:"Producing",label:"Real",note:"Auto Generate with testing"}]},
+  design:{title:"Design Studio",purpose:"Avatar and scene design, catalog, performance, effects, private licensing/store, history and safe publishing.",statuses:["Concept","Design","Review","Ready"],seed:[{name:"Design Studio Store (Commerce)",status:"Design",label:"Real",note:"Initiative, progress"},{name:"VisionWeaver Décor — time-travel room",status:"Concept",label:"Real",note:"Master Dashboard, projects row"}]},
+  designcomm:{title:"Design & Commercial",purpose:"Brief, script, brand/product lock, 30s storyboard, scene/voice/text cards, variants and approvals.",statuses:["Brief","Storyboard","Variants","Approved"],seed:[{name:"Golden Corral · Family Dining",status:"Storyboard",label:"Real",note:"Storyboard v1.0; confirm six slots"},{name:"Pepsi Zero Sugar · Kick The Crave",status:"Variants",label:"Real",note:"Edit v1.2"}]},
+  scene:{title:"Scene & Production",purpose:"Shot list, storyboard, maps, camera/face/light locks, clip continuation, stitching, sound and generation.",statuses:["Shot list","Locked","Generating","Stitched"],seed:[{name:"Crossroads Part 2 · Shot 1 of 15 local",status:"Generating",label:"Real",note:"15 keyframes approved in Drive"},{name:"Crossroads Part 1 · 13 clips picture only",status:"Locked",label:"Real",note:"Narration recorded, 31 cues"}]},
+  media:{title:"Media Library",purpose:"Versioned images, video, audio, text, reference packs, thumbnails, provenance, rights and reuse.",statuses:["Staged","Approved","Archived"],seed:[{name:"ep01-v3-realistic.mp4 — Fireside Ep 1 master",status:"Staged",label:"Real",note:"17:05, 270,225,555 bytes"},{name:"kids-ep01.mp4 — Fireside Kids Ep 1",status:"Approved",label:"Real",note:"Assembled; publish held"},{name:"grand-proof-01.png — Grand, locked look",status:"Approved",label:"Real",note:"Image"},{name:"ep01-qc-edit-window.html — QC & Edit Window",status:"Staged",label:"Real",note:"Tool"}]},
+  post:{title:"Post Production",purpose:"Timeline editing, audio/VO, color, effects, captions, stitch, export 16:9 and 9:16.",statuses:["Edit","Color/Audio","Captions","Export"],seed:[{name:"Fireside Ep 1 (v3) — captions burned",status:"Captions",label:"Real",note:"19 conversation cues, 133 segments"}]},
+  distrib:{title:"Distribution & Growth",purpose:"Approval-led YouTube/TikTok/Instagram/Facebook publication, repurposing, campaign insights.",statuses:["Not connected","Connected (recorded)","Scheduled"],seed:[{name:"YouTube — @firesideClippings",status:"Connected (recorded)",label:"Real",note:"Recorded in 2.0 source; not live-checked"},{name:"Instagram — @firesideclippings",status:"Connected (recorded)",label:"Real",note:"Recorded in 2.0 source; not live-checked"},{name:"TikTok",status:"Not connected",label:"Real"},{name:"Facebook",status:"Not connected",label:"Real"},{name:"X",status:"Not connected",label:"Real"},{name:"Yahoo",status:"Not connected",label:"Real"},{name:"Etsy",status:"Not connected",label:"Real"},{name:"Amazon / Amazon KDP",status:"Not connected",label:"Real"}]},
+  finance:{title:"Finance & Accounting",purpose:"Real budgets, cost/credit ledger, invoices, revenue, subscriptions, provider spend, approvals.",amount:true,statuses:["Planned","Approved","Paid"],seed:[{name:"Fireside Ep 1 (v3) production spend — 710 credits",status:"Paid",label:"Real",amount:7.10,note:"Recorded as ≈ $7.10"}]},
+  security:{title:"IT & Security",purpose:"Provider connection inventory, RBAC, zero-trust policy, backups, logs, service health and incidents.",statuses:["Not connected","Connected (recorded)","Checked live"],seed:[{name:"Supabase — Master Dashboard",status:"Not connected",label:"Real",note:"Owner credential step pending"},{name:"Vercel — team Estibancreations",status:"Connected (recorded)",label:"Real",note:"Two stale projects archived; not live-checked"},{name:"GitHub — VisionWeaver repo",status:"Connected (recorded)",label:"Real"},{name:"Google Drive — VisionWeaver Hub",status:"Connected (recorded)",label:"Real"},{name:"Dropbox — Save Map hub",status:"Not connected",label:"Real"},{name:"Runway",status:"Connected (recorded)",label:"Real",note:"API verified Oct 15 per 2.0 source"}]},
+  resources:{title:"Resources",purpose:"Training, tutorials, workflows, templates, production guides, licensed sources.",statuses:["Available","Needs update"],seed:[{name:"README.md — replication kit",status:"Available",label:"Real"},{name:"DECISIONS.md — locked decisions",status:"Available",label:"Real"},{name:"ROADMAP.md",status:"Available",label:"Real"},{name:"DATABASE.md — schema",status:"Available",label:"Real"},{name:"CONNECTIONS.md",status:"Available",label:"Real"},{name:"AI-ASSISTANT.md — THELMA spec",status:"Available",label:"Real"},{name:"deployment-master-prompt-demo.md",status:"Available",label:"Real"},{name:"deployment-master-prompt-blank.md",status:"Available",label:"Real"}]},
+  assets:{title:"Assets & Knowledge",purpose:"Canon, scripts, approved visual references, knowledge base, asset rights, source evidence.",statuses:["Unreviewed","Cleared","Locked"],seed:[{name:"Book 1 script v7 — 449 lines",status:"Locked",label:"Real",note:"Locked"},{name:"The Arc — The-Arc repo and Drive folder",status:"Unreviewed",label:"Real"},{name:"CANONICAL-SYSTEM-2026-11-01 (Drive)",status:"Cleared",label:"Real"}]}
+};
+function genItems(id){
+  var u = userState(), d = data();
+  var seed = (d.demo ? GP[id].seed : []).map(function(s,i){
+    var ov = (u.gstat[id]||{})[s.name];
+    return {name:s.name, status: ov || s.status, label:s.label, note:s.note||"", amount:s.amount, src:"seed", idx:i};
+  });
+  var own = (u.items[id]||[]).map(function(x,i){ return {name:x.name, status:x.status, label:"Owner", note:"", amount:x.amount, src:"user", idx:i}; });
+  return seed.concat(own);
+}
+function renderGeneric(id, d){
+  var g = GP[id], u = userState(), items = genItems(id), v = u.views[id] || "V1";
+  var picks = '<div class="tabs" role="group" aria-label="Visual view">'+VIEW_NAMES.map(function(x){return '<button aria-pressed="'+(x===v)+'" data-act="view" data-page="'+id+'" data-v="'+x+'">'+x+'</button>';}).join("")+'</div>';
+  var form = '<div class="card"><h2>Add</h2><div class="row">'+
+    '<input id="gName-'+id+'" placeholder="Name" aria-label="Name" style="flex:1 1 200px">'+
+    (g.amount ? '<input id="gAmt-'+id+'" type="number" step="0.01" min="0" placeholder="Amount" aria-label="Amount" style="flex:0 1 140px">' : '')+
+    '<select id="gStatus-'+id+'" aria-label="Status" style="flex:0 1 180px">'+g.statuses.map(function(s){return '<option>'+s+'</option>';}).join("")+'</select>'+
+    '<button class="pri" data-act="gAdd" data-page="'+id+'">Add</button></div></div>';
+  var total = g.amount ? '<div class="card"><strong>Total recorded</strong> <span class="ticker">$'+items.reduce(function(a,x){return a+(Number(x.amount)||0);},0).toFixed(2)+'</span> <span class="small mut">from the entries shown here only</span></div>' : '';
+  function statusSel(x){ return '<select aria-label="Status for '+esc(x.name)+'" data-gstat data-page="'+id+'" data-src="'+x.src+'" data-i="'+x.idx+'" data-name="'+esc(x.name)+'">'+g.statuses.map(function(s){return '<option'+(s===x.status?' selected':'')+'>'+esc(s)+'</option>';}).join("")+'</select>'; }
+  function tagOf(x){ return x.src==="user" ? '<span class="tag info">Yours</span>' : labelTag(x.label); }
+  function delOf(x){ return x.src==="user" ? '<button data-act="gDel" data-page="'+id+'" data-i="'+x.idx+'">Delete</button>' : ''; }
+  function amtOf(x){ return (g.amount && x.amount!==undefined) ? '$'+Number(x.amount).toFixed(2)+' ' : ''; }
+  var body;
+  if(!items.length) body = '<div class="card mut">Nothing recorded'+(d.demo?'':' in Blank')+'. Add the first entry above.</div>';
+  else if(v==="V1") body = '<div class="grid">'+items.map(function(x){return '<div class="card"><h3>'+esc(x.name)+' '+tagOf(x)+'</h3><div class="mut small">'+amtOf(x)+esc(x.note)+'</div><div class="row" style="margin-top:8px">'+statusSel(x)+delOf(x)+'</div></div>';}).join("")+'</div>';
+  else if(v==="V2") body = '<div class="list">'+items.map(function(x){return '<div class="item"><div><strong>'+esc(x.name)+'</strong> '+tagOf(x)+'<div class="mut small">'+amtOf(x)+esc(x.note)+'</div></div><div class="row">'+statusSel(x)+delOf(x)+'</div></div>';}).join("")+'</div>';
+  else body = '<div class="card scroll"><table><thead><tr><th>Name</th><th>Status</th><th>Label</th>'+(g.amount?'<th>Amount</th>':'')+'<th>Note</th><th></th></tr></thead><tbody>'+items.map(function(x){return '<tr><td>'+esc(x.name)+'</td><td>'+statusSel(x)+'</td><td>'+tagOf(x)+'</td>'+(g.amount?'<td>'+(x.amount!==undefined?'$'+Number(x.amount).toFixed(2):'')+'</td>':'')+'<td>'+esc(x.note)+'</td><td>'+delOf(x)+'</td></tr>';}).join("")+'</tbody></table></div>';
+  return '<h1>'+esc(g.title)+'</h1><p class="mut">'+esc(g.purpose)+'</p>'+picks+form+total+body;
+}
+function setGStatus(s){
+  var u = userState(), pid = s.dataset.page, val = s.value;
+  if(s.dataset.src === "seed"){ u.gstat[pid] = u.gstat[pid] || {}; u.gstat[pid][s.dataset.name] = val; }
+  else { var it = (u.items[pid]||[])[+s.dataset.i]; if(it) it.status = val; }
+  logAct("Set status to "+val+" on "+(GP[pid]?GP[pid].title:pid)+": "+s.dataset.name);
+  persist(); render();
+}
+
+/* ============ NAV + RENDER ============ */
+var CURRENT = "home";
+function renderNav(){
+  var nav = document.getElementById("nav");
+  nav.innerHTML = PAGES.map(function(g){
+    return '<div class="grp">'+g[0]+'</div>'+g[1].map(function(p){
+      var id=p[0], label=p[1], st=(RENDER[id]||GP[id]) ? "built" : "todo";
+      return '<button class="nav'+(st==="todo"?' todo':'')+'" data-page="'+id+'" '+(CURRENT===id?'aria-current="page"':'')+' title="'+(st==="todo"?"Not built in this version":"Built")+'">'+label+'</button>';
+    }).join("");
+  }).join("");
+  nav.querySelectorAll("[data-page]").forEach(function(b){ b.addEventListener("click", function(){ CURRENT=b.dataset.page; render(); }); });
+}
+function render(){
+  if(!ALL.session){ return; }
+  var u = userState(); var d = data();
+  document.getElementById("modeBadge").textContent = d.demo ? "DEMO" : "BLANK";
+  document.getElementById("modeBadge").className = "badge " + (d.demo?"demo":"blank");
+  document.getElementById("btnMode").textContent = "Switch to " + (d.demo ? "Blank" : "Demo");
+  var pg = PAGE_FLAT.find(function(p){return p.id===CURRENT;}) || PAGE_FLAT[0];
+  document.getElementById("pageTitle").textContent = pg.label;
+  renderNav();
+  var view = document.getElementById("view");
+  var fn = RENDER[pg.id];
+  var out;
+  if(fn){ out = fn(d); }
+  else if(GP[pg.id]){ out = renderGeneric(pg.id, d); }
+  else { out ='<h1>'+esc(pg.label)+'</h1><div class="card"><strong>Not built in this version.</strong><p class="mut">This page is in the 33-page map. It is not wired yet, so nothing is shown for it here.</p></div>'; }
+  var health = localCheck();
+  var foot = '<div class="card small"><h3>Health (real checks)</h3><div class="list">'+
+    '<div class="item"><span>Local app storage</span><span class="tag '+(health.ok?"ok":"bad")+'">'+(health.ok?"LIVE":"DEGRADED — "+esc(health.reason))+'</span></div>'+
+    '<div class="item"><span>Supabase data home</span><span class="tag warn">Not wired (owner credential step)</span></div>'+
+    '<div class="item"><span>Vercel</span><span class="tag warn">Not checked from this window</span></div></div></div>';
+  view.innerHTML = out + foot;
+  if(!view.dataset.bound){ view.dataset.bound="1"; }
+  view.querySelectorAll("[data-act]").forEach(function(b){ b.addEventListener("click", function(){ act(b.dataset.act, b); }); });
+  view.querySelectorAll("select[data-gstat]").forEach(function(s){ s.addEventListener("change", function(){ setGStatus(s); }); });
+}
+function start(){
+  document.getElementById("authRoot").classList.add("hidden");
+  document.getElementById("appRoot").classList.remove("hidden");
+  CURRENT = CURRENT || "home";
+  render(); startTicker();
+  var ts = document.getElementById("ticker"); ts.textContent = "Signed in " + fmt(Date.now()-new Date(ALL.session.startedAt).getTime());
+}
+document.getElementById("btnMode").addEventListener("click", function(){ act("mode"); });
+document.getElementById("btnExport").addEventListener("click", function(){ exportWorkspace(); });
+document.getElementById("btnSignOut").addEventListener("click", function(){ signOut(); });
+
+/* ============ BOOT ============ */
+if(ALL.session && ALL.accounts[ALL.session.email]){ start(); }
+else { ALL.session = null; renderAuth("create"); }
+</script>
+</body>
+</html>
