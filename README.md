@@ -135,3 +135,9 @@ The [Quality Gate](docs/QUALITY_GATE.md) is configured for pushes, pull requests
 ## Activation checkpoint — October 8, 2026
 
 VisionWeaver closed the navigation/UI buildout review and moved into Avatar State runtime activation and automation proof. Canonical recovery/handoff: [docs/CANONICAL-RECOVERY-AND-PHASE-2-ACTIVATION-2026-10-08.md](docs/CANONICAL-RECOVERY-AND-PHASE-2-ACTIVATION-2026-10-08.md). Current pointer at that time: [docs/CURRENT-WORKSTATE-2026-10-08.md](docs/CURRENT-WORKSTATE-2026-10-08.md). For the current state, see the top of this README and [`ROADMAP.md`](ROADMAP.md).
+
+## Hosting decision and deployment mapping
+
+Estiban Creations selected **Render** for application hosting. Existing Supabase projects continue to provide PostgreSQL, authentication and storage where applicable. This repository's placement is **Wave 2 · Render candidate**. Identify the approved production lineage and execution entry points. Validate an actual media workflow and schedule separately from the executive dashboard.
+
+The GrantOS review verified 27 failed Vercel preview checks across nine commit SHAs, a temporary successful preview checkpoint and a separate production availability block. See the [repository mapping and evidence](docs/RENDER-MIGRATION-MAP.md) for context and release requirements.
