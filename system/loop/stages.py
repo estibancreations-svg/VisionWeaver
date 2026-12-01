@@ -15,8 +15,10 @@ All stages are idempotent: existing artifacts are reused, never re-rendered.
 import base64
 import json
 import os
+import shutil
 import signal
 import subprocess
+import tempfile
 import time
 from pathlib import Path
 
@@ -77,6 +79,44 @@ def data_uri(path):
 
 # ---- stages ---------------------------------------------------------------
 
+def check_reusable_inputs(job, clip_dir):
+    """Collect actionable blockers for an offline still-mode acceptance run."""
+    blockers = []
+
+    def require_file(value, code, label):
+        path = Path(value).expanduser() if value else None
+        if path is None or not path.is_file() or path.stat().st_size == 0:
+            blockers.append({"code": code, "item": label, "path": str(path) if path else None})
+
+    if job.get("assembly", {}).get("mode", "still") != "still":
+        blockers.append({"code": "unsupported_assembly", "item": "still mode required"})
+    for binary in (FFMPEG, "ffprobe"):
+        if shutil.which(binary) is None:
+            blockers.append({"code": "missing_tool", "item": binary})
+    for character in job.get("characters", []):
+        name = character.get("name", "?")
+        if character.get("approved") is not True:
+            blockers.append({"code": "character_approval", "item": name})
+        require_file(character.get("look_ref"), "character_reference", name)
+
+    audio = job.get("audio", {})
+    if not audio.get("provided") or audio.get("cues"):
+        blockers.append({"code": "provided_audio_required", "item": "audio.provided"})
+    for path in audio.get("provided", []):
+        require_file(path, "missing_audio", "provided narration")
+    shots = job.get("shots", [])
+    if len(shots) != 1:
+        blockers.append({"code": "one_shot_required", "item": "shots"})
+    for shot in shots:
+        shot_id = shot.get("id", "")
+        if not shot_id or Path(shot_id).name != shot_id or shot_id in {".", ".."}:
+            blockers.append({"code": "invalid_shot_id", "item": shot_id})
+            continue
+        require_file(shot.get("image"), "missing_keyframe", shot_id)
+        require_file(clip_dir / f"{shot_id}.mp4", "missing_cached_clip", shot_id)
+    return blockers
+
+
 def stage_cast(job, manifest, dry_run=False):
     """Resolve every character's lock: voice id + look ref must exist."""
     resolved = []
@@ -131,9 +171,11 @@ def stage_animate(job, manifest, dry_run=False):
     results, credits = [], 0
     for s in shots:
         out = rundir / f"{s['id']}.mp4"
-        if out.exists():
+        if out.is_file() and (not manifest.get("reuse_only") or out.stat().st_size > 0):
             results.append({"id": s["id"], "file": str(out), "reused": True})
             continue
+        if manifest.get("reuse_only"):
+            raise RuntimeError(f"cached clip unavailable; rendering disabled: {out}")
         dur = int(s.get("duration", 5))
         cost = 120 if dur >= 10 else 60
         if dry_run:
@@ -197,6 +239,9 @@ def stage_assemble(job, manifest, dry_run=False):
         shot = manifest["stages"]["animate"]["detail"]["shots"][0]
         audio = manifest["stages"]["voice"]["detail"]["files"][0]
         out = outdir / job.get("output_name", f"{job.get('name', 'job')}.mp4")
+        if out.exists() and manifest.get("reuse_only"):
+            sh(["ffprobe", "-v", "error", "-show_entries", "format=duration", str(out)], timeout=60)
+            return {"master": str(out), "reused": True}
         if out.exists():
             return {"master": str(out), "reused": True}
         if dry_run:
@@ -209,13 +254,20 @@ def stage_assemble(job, manifest, dry_run=False):
             # trimmed exactly to the audio length.
             dur = float(sh(["ffprobe", "-v", "error", "-show_entries",
                             "format=duration", "-of", "csv=p=0", audio]).strip())
-            sh([FFMPEG, "-y", "-v", "error", "-stream_loop", "-1", "-i", src, "-i", audio,
+            command = [FFMPEG, "-y", "-v", "error", "-stream_loop", "-1", "-i", src, "-i", audio,
                 "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k",
-                "-t", str(dur), str(out)], timeout=1800)
+                "-t", str(dur)]
         else:
-            sh([FFMPEG, "-y", "-v", "error", "-loop", "1", "-i", src, "-i", audio,
+            command = [FFMPEG, "-y", "-v", "error", "-loop", "1", "-i", src, "-i", audio,
                 "-c:v", "libx264", "-pix_fmt", "yuv420p", "-r", "30",
-                "-c:a", "aac", "-b:a", "128k", "-shortest", str(out)], timeout=1800)
+                "-c:a", "aac", "-b:a", "128k", "-shortest"]
+        if manifest.get("reuse_only"):
+            with tempfile.TemporaryDirectory(dir=outdir) as staging_dir:
+                staged = Path(staging_dir) / out.name
+                sh([*command, str(staged)], timeout=1800)
+                staged.replace(out)
+        else:
+            sh([*command, str(out)], timeout=1800)
         return {"master": str(out)}
     if mode == "crossroads":
         edl = asm["edl"]

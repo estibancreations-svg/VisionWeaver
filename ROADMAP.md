@@ -7,6 +7,9 @@ item is never listed as done.
 
 Last updated: **October 30, 2026** (the audit + commit day).
 
+December 1 verification and next acceptance steps are recorded in the
+[production control reconciliation](feed/conversations/2026-12-01-production-control-reconciliation.md).
+
 ---
 
 ## Done
