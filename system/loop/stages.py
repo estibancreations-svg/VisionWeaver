@@ -17,6 +17,7 @@ import json
 import os
 import signal
 import subprocess
+import tempfile
 import time
 from pathlib import Path
 
@@ -112,6 +113,8 @@ def stage_voice(job, manifest, dry_run=False):
         if out.exists():
             done.append(str(out))
             continue
+        if manifest.get("reuse_only"):
+            raise RuntimeError(f"reuse-only: cached voice cue missing: {out}")
         if dry_run:
             done.append(f"[dry-run] {out}")
             continue
@@ -134,6 +137,8 @@ def stage_animate(job, manifest, dry_run=False):
         if out.exists():
             results.append({"id": s["id"], "file": str(out), "reused": True})
             continue
+        if manifest.get("reuse_only"):
+            raise RuntimeError(f"reuse-only: cached shot missing: {out}")
         dur = int(s.get("duration", 5))
         cost = 120 if dur >= 10 else 60
         if dry_run:
@@ -197,25 +202,31 @@ def stage_assemble(job, manifest, dry_run=False):
         shot = manifest["stages"]["animate"]["detail"]["shots"][0]
         audio = manifest["stages"]["voice"]["detail"]["files"][0]
         out = outdir / job.get("output_name", f"{job.get('name', 'job')}.mp4")
-        if out.exists():
-            return {"master": str(out), "reused": True}
+        if out.is_file() and out.stat().st_size:
+            try:
+                reused_duration = float(sh(["ffprobe", "-v", "error", "-select_streams", "v:0",
+                                            "-show_entries", "stream=duration", "-of", "csv=p=0",
+                                            str(out)], timeout=30).strip())
+                if reused_duration > 0:
+                    return {"master": str(out), "reused": True}
+            except (RuntimeError, ValueError):
+                pass
         if dry_run:
             return {"master": f"[dry-run] {out}"}
-        # If the shot is already a video with motion, marry it to the full audio;
-        # otherwise build from the still.
         src = shot["file"] if shot.get("file", "").endswith(".mp4") else job["shots"][0]["image"]
-        if src.endswith(".mp4"):
-            # Loop the animated segment to cover the full audio (cinemagraph-style),
-            # trimmed exactly to the audio length.
-            dur = float(sh(["ffprobe", "-v", "error", "-show_entries",
-                            "format=duration", "-of", "csv=p=0", audio]).strip())
-            sh([FFMPEG, "-y", "-v", "error", "-stream_loop", "-1", "-i", src, "-i", audio,
-                "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k",
-                "-t", str(dur), str(out)], timeout=1800)
-        else:
-            sh([FFMPEG, "-y", "-v", "error", "-loop", "1", "-i", src, "-i", audio,
-                "-c:v", "libx264", "-pix_fmt", "yuv420p", "-r", "30",
-                "-c:a", "aac", "-b:a", "128k", "-shortest", str(out)], timeout=1800)
+        with tempfile.TemporaryDirectory(prefix=".visionweaver-", dir=outdir) as temporary:
+            master = Path(temporary) / "master.mp4"
+            if src.endswith(".mp4"):
+                dur = float(sh(["ffprobe", "-v", "error", "-show_entries",
+                                "format=duration", "-of", "csv=p=0", audio]).strip())
+                sh([FFMPEG, "-y", "-v", "error", "-stream_loop", "-1", "-i", src, "-i", audio,
+                    "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k",
+                    "-t", str(dur), str(master)], timeout=1800)
+            else:
+                sh([FFMPEG, "-y", "-v", "error", "-loop", "1", "-i", src, "-i", audio,
+                    "-c:v", "libx264", "-pix_fmt", "yuv420p", "-r", "30",
+                    "-c:a", "aac", "-b:a", "128k", "-shortest", str(master)], timeout=1800)
+            os.replace(master, out)
         return {"master": str(out)}
     if mode == "crossroads":
         edl = asm["edl"]
@@ -243,7 +254,10 @@ def stage_assemble(job, manifest, dry_run=False):
         # captions in-graph (Oct 22 2026 fix; 120s proof segment encoded
         # in ~62s ≈ 2x realtime; the old two-pass medium encode needed
         # ~47min-1h55m, which is why the original 1,800s cap fired).
-        cmd = ["python3", str(ASSEMBLER), str(edl_path), "-o", str(out)]
+        assembler = Path(os.environ.get("VISIONWEAVER_ASSEMBLER_PATH", str(ASSEMBLER))).expanduser().resolve()
+        if not assembler.is_file():
+            raise RuntimeError(f"Crossroads assembler not found: {assembler}. Set VISIONWEAVER_ASSEMBLER_PATH to its approved installation.")
+        cmd = ["python3", str(assembler), str(edl_path), "-o", str(out)]
         if asm.get("shots_dir"):
             cmd += ["--shots-dir", asm["shots_dir"]]
         if asm.get("audio_dir"):
