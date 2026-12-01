@@ -12,6 +12,21 @@ python3 run.py jobs/<job>.json            # full run
 python3 run.py jobs/<job>.json --dry-run  # plumbing check, zero spend
 ```
 
+For an offline acceptance run, use a copy of the Fireside loop-test job with
+local keyframe, narration, and output paths. Put its existing motion clip in a
+private cache as `<shot-id>.mp4`, then run:
+
+```sh
+python3 run.py /path/to/fixture.json --reuse-only \
+  --clip-dir /path/to/cached-clips --receipt-dir /path/to/receipts
+```
+
+This mode accepts a single-shot still-mode job with local media and an approved
+cast. Missing inputs appear together in the receipt before any stage runs.
+The runner uses the existing clip, assembles locally, records the master's
+SHA-256 and holds publication even if the copied job carries an old approval.
+Use a fresh output directory for each distinct set of fixture inputs.
+
 A job is one JSON file in `loop/jobs/`. Every run writes a manifest to
 `loop/runs/<job>-<timestamp>.json` — stages, artifacts, task ids, spend.
 The manifest is the receipt; if it isn't in the manifest, it didn't happen.
